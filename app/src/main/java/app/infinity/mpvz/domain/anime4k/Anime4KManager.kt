@@ -417,6 +417,31 @@ class Anime4KManager(
 
   fun getShaderPaths(mode: Mode): List<String> = getShaderPaths(mode, DEFAULT_QUALITY)
 
+  /**
+   * Returns the exact file names required by the selected mode and quality,
+   * including the currently enabled post-filters.
+   */
+  fun getShaderFileNames(mode: Mode, quality: Quality): List<String> =
+    getShaderFiles(mode, quality).map(File::getName)
+
+  /**
+   * Builds a chain from a separately staged shader directory. External sources
+   * are never passed through the built-in optimizer.
+   */
+  fun getShaderPathsFromDirectory(
+    mode: Mode,
+    quality: Quality,
+    directory: File,
+  ): List<String> {
+    val requiredFiles = getShaderFiles(mode, quality)
+    if (requiredFiles.isEmpty()) return emptyList()
+    val externalFiles = requiredFiles.map { File(directory, it.name) }
+    if (externalFiles.any { !it.isFile || !it.canRead() || it.length() <= 0L }) {
+      return emptyList()
+    }
+    return externalFiles.map(File::getAbsolutePath)
+  }
+
   fun getShaderPaths(
     mode: Mode,
     quality: Quality,
