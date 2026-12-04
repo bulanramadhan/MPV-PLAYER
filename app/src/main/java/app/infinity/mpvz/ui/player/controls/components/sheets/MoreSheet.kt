@@ -58,6 +58,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.infinity.mpvz.R
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.Anime4KCustomManager
 import app.infinity.mpvz.preferences.AdvancedPreferences
 import app.infinity.mpvz.preferences.AppearancePreferences
 import app.infinity.mpvz.preferences.preference.collectAsState
@@ -98,6 +99,8 @@ fun MoreSheet(
   anime4KUiState: Anime4KUiState,
   onAnime4KModeSelected: (Anime4KManager.Mode) -> Unit,
   onAnime4KQualitySelected: (Anime4KManager.Quality) -> Unit,
+  onAnime4KCustomPresetSelected: (Anime4KCustomManager.Preset) -> Unit,
+  onAnime4KCustomQualitySelected: (Anime4KCustomManager.Quality) -> Unit,
   filtersEnabled: Boolean = true,
   equalizerEnabled: Boolean = true,
   anime4KEnabled: Boolean = true,
@@ -394,6 +397,46 @@ fun MoreSheet(
             )
           }
         }
+      }
+
+      if (anime4KUiState.isAvailable && anime4KUiState.customEnabled) {
+        Text(
+          text = stringResource(R.string.anime4k_custom_title),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(top = MaterialTheme.spacing.small),
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller)) {
+          items(Anime4KCustomManager.Preset.entries, key = { it.name }) { preset ->
+            GlassChip(
+              label = { Text(stringResource(preset.titleRes)) },
+              selected = anime4KUiState.customPreset == preset,
+              leadingIcon = null,
+              onClick = { onAnime4KCustomPresetSelected(preset) },
+            )
+          }
+        }
+        Text(
+          text = stringResource(R.string.anime4k_custom_quality_title),
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(top = MaterialTheme.spacing.small),
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller)) {
+          items(Anime4KCustomManager.Quality.entries, key = { it.name }) { quality ->
+            GlassChip(
+              label = { Text(stringResource(quality.titleRes)) },
+              selected = anime4KUiState.customQuality == quality,
+              leadingIcon = null,
+              onClick = { onAnime4KCustomQualitySelected(quality) },
+            )
+          }
+        }
+        Text(
+          text = stringResource(anime4KUiState.customPreset.descriptionRes),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.outline,
+        )
       }
     }
   }

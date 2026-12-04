@@ -598,6 +598,22 @@ object DecoderPreferencesScreen : Screen {
                   }
                 }
               }
+
+              PreferenceDivider()
+              val enableAnime4KCustom by preferences.enableAnime4KCustom.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.anime4k_custom_title),
+                value = enableAnime4KCustom,
+                enabled = !shadersConfigOwned,
+                onValueChange = { preferences.enableAnime4KCustom.set(it) },
+                title = { Text(stringResource(R.string.anime4k_custom_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.anime4k_custom_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
             }
           }
         }
