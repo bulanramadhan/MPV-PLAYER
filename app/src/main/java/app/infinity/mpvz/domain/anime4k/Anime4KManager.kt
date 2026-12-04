@@ -422,7 +422,7 @@ class Anime4KManager(
    * including the currently enabled post-filters.
    */
   fun getShaderFileNames(mode: Mode, quality: Quality): List<String> =
-    getShaderFiles(mode, quality).map(File::getName)
+    getShaderFiles(mode, quality).map { it.name }
 
   /**
    * Builds a chain from a separately staged shader directory. External sources
@@ -439,7 +439,7 @@ class Anime4KManager(
     if (externalFiles.any { !it.isFile || !it.canRead() || it.length() <= 0L }) {
       return emptyList()
     }
-    return externalFiles.map(File::getAbsolutePath)
+    return externalFiles.map { it.absolutePath }
   }
 
   fun getShaderPaths(
