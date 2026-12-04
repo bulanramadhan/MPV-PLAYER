@@ -37,15 +37,8 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # GitHub-hosted Android runners already include the SDK packages used by
-      # the repository CI. Avoid sdkmanager installing unavailable preview APIs.
-      - name: Verify preinstalled Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          test -d "$ANDROID_HOME/platforms/android-37"
-          test -d "$ANDROID_HOME/build-tools/37.0.0"
-          test -d "$ANDROID_HOME/ndk/27.3.13750724"
-          test -d "$ANDROID_HOME/cmake/3.22.1"
+      - name: Install native subtitle build dependencies
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool gettext autopoint gperf pkg-config
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -53,13 +46,15 @@ jobs:
       - name: Build arm64 debug APK (debug keystore signing)
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleStandardDebug -PtargetAbi=arm64-v8a -PenableX86=false
+          ./gradlew --no-daemon --stacktrace --max-workers=2 assembleStandardDebug -PtargetAbi=arm64-v8a -PenableX86=false
 
       - name: Verify APK signature
         run: |
           APK="$(find app/build/outputs/apk/standard/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
           echo "Signed APK: $APK"
 
       - name: Upload signed APK
