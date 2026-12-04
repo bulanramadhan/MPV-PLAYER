@@ -8,6 +8,7 @@
 package app.infinity.mpvz.ui.player.anime4k
 
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.Anime4KCustomManager
 
 data class Anime4KUiState(
   val isEnabled: Boolean = false,
@@ -18,6 +19,9 @@ data class Anime4KUiState(
   val enableIn4k: Boolean = false,
   val videoWidth: Int = 0,
   val videoHeight: Int = 0,
+  val customEnabled: Boolean = false,
+  val customPreset: Anime4KCustomManager.Preset = Anime4KCustomManager.Preset.AUTO,
+  val customQuality: Anime4KCustomManager.Quality = Anime4KCustomManager.Quality.BALANCED,
 ) {
   val isHighResolution: Boolean
     get() = videoWidth >= 3840 || videoHeight >= 2160
@@ -25,6 +29,9 @@ data class Anime4KUiState(
   val allowHighRes: Boolean
     get() = enableIn4k || !isHighResolution
 
+  val isRendererAvailable: Boolean
+    get() = !usesGpuNext || usesVulkan
+
   val isAvailable: Boolean
-    get() = isEnabled && (!usesGpuNext || usesVulkan)
+    get() = isEnabled && isRendererAvailable
 }

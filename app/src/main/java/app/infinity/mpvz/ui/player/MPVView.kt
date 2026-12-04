@@ -20,6 +20,7 @@ import android.view.KeyEvent
 import androidx.core.view.WindowInsetsCompat
 import app.infinity.mpvz.BuildConfig
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.Anime4KCustomManager
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.network.AndroidCookieJar
 import app.infinity.mpvz.presentation.crash.DebugLogReader
@@ -42,6 +43,7 @@ import app.infinity.mpvz.preferences.SubtitlesPreferences
 import app.infinity.mpvz.preferences.YtdlPreferences
 import app.infinity.mpvz.ui.player.PlayerActivity.Companion.TAG
 import app.infinity.mpvz.ui.player.anime4k.applyAnime4KShaderChain
+import app.infinity.mpvz.ui.player.anime4k.applyAnime4KCustomShaderChain
 import app.infinity.mpvz.ui.player.anime4k.applyAnime4KStabilityOptions
 import app.infinity.mpvz.ui.player.anime4k.clearAnime4KShaders
 import app.infinity.mpvz.ui.player.anime4k.selectRuntimeStableAnime4K
@@ -93,6 +95,7 @@ class MPVView(
   private val subtitlesPreferences: SubtitlesPreferences by inject()
   private val ytdlPreferences: YtdlPreferences by inject()
   private val anime4kManager: Anime4KManager by inject()
+  private val anime4kCustomManager by lazy { Anime4KCustomManager(context) }
   private val hdrToysManager: HdrToysManager by inject()
 
   var isExiting = false
@@ -470,7 +473,7 @@ class MPVView(
     val mpvFlowComputeApi = decoderPreferences.mpvFlowComputeApi.get()
     val frameInterpolationConfigOwned =
       MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.FRAME_INTERPOLATION)
-    val anime4kActive = decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF"
+    val anime4kActive = (decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF") || (decoderPreferences.enableAnime4KCustom.get() && decoderPreferences.anime4kCustomPreset.get() != Anime4KCustomManager.Preset.OFF.name)
     val mpvFlowFrameInterpolationCandidate =
       mpvFlowFrameInterpolationPreference &&
         BuildConfig.MPV_HAS_PINNED_MEMC &&
@@ -1278,6 +1281,28 @@ class MPVView(
       val isGpuNext = activeVo == "gpu-next"
       val useVulkan = activeGpuApi == "vulkan"
 
+      // Custom is a separate chain and takes precedence over Original while selected.
+      if (decoderPreferences.enableAnime4KCustom.get()) {
+        val customPreset = runCatching { Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get()) }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
+        val sourceHeight = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+        if (anime4kCustomManager.effectivePreset(customPreset, sourceHeight) != Anime4KCustomManager.Preset.OFF) {
+          if (isGpuNext && !useVulkan) {
+            clearAnime4KShaders()
+            Log.w(TAG, "Skipping Anime4K Custom — gpu-next without Vulkan")
+            return
+          }
+          val customQuality = runCatching { Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get()) }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
+          val applied = applyAnime4KCustomShaderChain(anime4kCustomManager, customPreset, customQuality, sourceHeight)
+          if (!applied) {
+            clearAnime4KShaders()
+            Log.w(TAG, "Anime4K Custom shader chain unavailable: preset=$customPreset quality=$customQuality")
+          } else {
+            applyAnime4KStabilityOptions(useVulkan = useVulkan)
+          }
+          return
+        }
+      }
+
       // ── Standard Anime4K (requires master switch) ─────────────────────────
       val enabled = decoderPreferences.enableAnime4K.get()
       if (!enabled) {
@@ -1364,8 +1389,9 @@ class MPVView(
 
   private fun selectRenderBackend(ignoreForcedOpenGlFallback: Boolean = false): RenderBackendSelection {
     val anime4kEnabled =
-      decoderPreferences.enableAnime4K.get() &&
-        (decoderPreferences.anime4kMode.get() != "OFF")
+      (decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF") ||
+        (decoderPreferences.enableAnime4KCustom.get() &&
+          decoderPreferences.anime4kCustomPreset.get() != Anime4KCustomManager.Preset.OFF.name)
     val flowRequiresVulkan =
       decoderPreferences.mpvFlowFrameInterpolation.get() &&
         BuildConfig.MPV_HAS_PINNED_MEMC &&
@@ -1379,12 +1405,15 @@ class MPVView(
       forceForMpvFlow = flowRequiresVulkan,
     )
 
-    if (anime4kEnabled && gpuNextEnabled && !vulkanEnabled) {
+    // Diagnostic compatibility fallback: on devices/builds where Vulkan is unavailable,
+    // prefer the legacy gpu/OpenGL renderer. This isolates gpu-next/OpenGL presentation issues
+    // without changing the user's decoder, shader, or playback preferences.
+    if (gpuNextEnabled && !vulkanEnabled) {
       return RenderBackendSelection(
         vo = "gpu",
         gpuApi = "opengl",
         gpuContext = "android",
-        reason = "Anime4K with gpu-next but without Vulkan is unsupported: fallback to legacy gpu/opengl",
+        reason = "Vulkan unavailable: diagnostic fallback to legacy gpu/opengl",
       )
     }
 

@@ -124,4 +124,7 @@ class DecoderPreferences(
   val anime4kDarken = preferenceStore.getBoolean("anime4k_darken", false)
   val anime4kThin = preferenceStore.getBoolean("anime4k_thin", false)
   val anime4kDeblur = preferenceStore.getBoolean("anime4k_deblur", false)
+  val enableAnime4KCustom = preferenceStore.getBoolean("enable_anime4k_custom", false)
+  val anime4kCustomPreset = preferenceStore.getString("anime4k_custom_preset", "AUTO")
+  val anime4kCustomQuality = preferenceStore.getString("anime4k_custom_quality", "BALANCED")
 }

@@ -10,6 +10,7 @@ package app.infinity.mpvz.ui.player.anime4k
 import android.content.Context
 import android.util.Log
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.Anime4KCustomManager
 import app.infinity.mpvz.ui.player.PlaybackSession
 import app.infinity.mpvz.ui.player.ThermalMonitor
 
@@ -105,7 +106,7 @@ private data class VideoGeometrySnapshot(
 
 internal fun clearAnime4KShaders() {
   withPreservedVideoGeometry {
-    setShaderList(currentShaderList().filterNot(::isBuiltInAnime4KShaderPath))
+    setShaderList(currentShaderList().filterNot(::isAnyAnime4KShaderPath))
   }
 }
 
@@ -113,18 +114,46 @@ internal fun applyAnime4KShaderChain(
   anime4kManager: Anime4KManager,
   mode: Anime4KManager.Mode,
   quality: Anime4KManager.Quality,
+  externalShaderDirectory: java.io.File? = null,
 ): Boolean {
   if (!anime4kManager.initialize()) {
     return false
   }
 
-  val shaderPaths = anime4kManager.getShaderPaths(mode, quality)
+  val externalPaths =
+    externalShaderDirectory?.let { directory ->
+      anime4kManager.getShaderPathsFromDirectory(mode, quality, directory)
+    }.orEmpty()
+  // External mode is all-or-nothing: if staging or validation is incomplete,
+  // retain the complete built-in chain instead of mixing individual files.
+  val shaderPaths =
+    externalPaths.takeIf { it.isNotEmpty() }
+      ?: anime4kManager.getShaderPaths(mode, quality)
   if (shaderPaths.isEmpty()) {
     return false
   }
 
   withPreservedVideoGeometry {
-    val retainedShaders = currentShaderList().filterNot(::isBuiltInAnime4KShaderPath)
+    val retainedShaders = currentShaderList().filterNot(::isAnyAnime4KShaderPath)
+    setShaderList(shaderPaths + retainedShaders)
+  }
+  return true
+}
+
+internal fun applyAnime4KCustomShaderChain(
+  manager: Anime4KCustomManager,
+  preset: Anime4KCustomManager.Preset,
+  quality: Anime4KCustomManager.Quality,
+  sourceHeight: Int,
+): Boolean {
+  val shaderPaths = manager.shaderPaths(preset, quality, sourceHeight) ?: return false
+  if (shaderPaths.isEmpty()) {
+    clearAnime4KShaders()
+    return true
+  }
+
+  withPreservedVideoGeometry {
+    val retainedShaders = currentShaderList().filterNot(::isAnyAnime4KShaderPath)
     setShaderList(shaderPaths + retainedShaders)
   }
   return true
@@ -202,8 +231,9 @@ private fun setShaderList(shaderPaths: List<String>) {
   PlaybackSession.setPropertyString("glsl-shaders", shaderPaths.joinToString(":"))
 }
 
-private fun isBuiltInAnime4KShaderPath(path: String): Boolean {
+private fun isAnyAnime4KShaderPath(path: String): Boolean {
   val normalized = path.replace('\\', '/')
   val fileName = normalized.substringAfterLast('/')
-  return fileName in Anime4KManager.BUILT_IN_SHADER_FILES
+  return fileName in Anime4KManager.BUILT_IN_SHADER_FILES ||
+    normalized.contains("/anime4k-custom/")
 }
