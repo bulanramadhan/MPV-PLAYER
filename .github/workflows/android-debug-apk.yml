@@ -1,6 +1,10 @@
 name: Build signed Android test APK
 
 on:
+  push:
+    branches: [main, feature/external-anime4k-shaders]
+    paths:
+      - ".github/workflows/android-debug-apk.yml"
   pull_request:
     branches: [main]
     paths:
