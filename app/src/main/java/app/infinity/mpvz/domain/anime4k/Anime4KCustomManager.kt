@@ -60,16 +60,34 @@ class Anime4KCustomManager(
     if (effective == Preset.OFF) return emptyList()
     if (!stageAssets()) return null
 
+    // Auto in the original Lua script overrides both preset and quality by source height.
+    // Manual presets continue using the user's saved quality selection.
+    val effectiveQuality =
+      if (preset == Preset.AUTO) {
+        when {
+          sourceHeight <= 480 -> Quality.BALANCED
+          sourceHeight <= 720 -> Quality.BALANCED
+          sourceHeight <= 1080 -> Quality.FAST
+          else -> Quality.FAST
+        }
+      } else {
+        quality
+      }
+
     val (stageA, stageB) =
-      when (quality) {
+      when (effectiveQuality) {
         Quality.FAST -> "M" to "S"
         Quality.BALANCED -> "L" to "M"
         Quality.HIGH -> "VL" to "M"
       }
 
+    // Match the Lua sized() fallback exactly: search only from the requested
+    // size down through VL -> L -> M -> S. Never jump to a larger size.
+    val sizeOrder = listOf("VL", "L", "M", "S")
     fun resolve(prefix: String, preferred: String): File? {
-      val candidates = listOf(preferred, "VL", "L", "M", "S", "UL").distinct()
-      return candidates
+      val start = sizeOrder.indexOf(preferred).takeIf { it >= 0 } ?: return null
+      return sizeOrder
+        .drop(start)
         .asSequence()
         .map { suffix -> File(outputDirectory, "$prefix$suffix.glsl") }
         .firstOrNull { it.isFile && it.length() > 0L }
