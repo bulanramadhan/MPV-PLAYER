@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.infinity.mpvz.R
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.ExternalAnime4KShaderResolver
 import app.infinity.mpvz.domain.autocrop.AutoCropAnalyzer
 import app.infinity.mpvz.domain.autocrop.AutoCropEdges
 import app.infinity.mpvz.domain.hdr.HdrToysManager
@@ -7199,7 +7200,23 @@ class PlayerViewModel(
                 thin = decoderPreferences.anime4kThin.get(),
                 deblur = decoderPreferences.anime4kDeblur.get(),
               )
-              applyAnime4KShaderChain(anime4kManager, selection.mode, selection.quality).also { applied ->
+              val requiredExternalFiles =
+                anime4kManager.getShaderFileNames(selection.mode, selection.quality)
+              val externalShaderDirectory =
+                ExternalAnime4KShaderResolver.stage(
+                  context = appContext,
+                  treeUri = advancedPreferences.mpvConfStorageUri.get(),
+                  requiredFileNames = requiredExternalFiles,
+                )
+              if (externalShaderDirectory == null) {
+                Log.i(TAG, "External Anime4K shaders unavailable; using the complete built-in chain")
+              }
+              applyAnime4KShaderChain(
+                anime4kManager,
+                selection.mode,
+                selection.quality,
+                externalShaderDirectory,
+              ).also { applied ->
                 if (applied) {
                   applyAnime4KStabilityOptions(
                     useVulkan = PlaybackSession.getPropertyString("gpu-api") == "vulkan",
