@@ -29,6 +29,9 @@ data class Anime4KUiState(
   val allowHighRes: Boolean
     get() = enableIn4k || !isHighResolution
 
+  val isRendererAvailable: Boolean
+    get() = !usesGpuNext || usesVulkan
+
   val isAvailable: Boolean
-    get() = isEnabled && (!usesGpuNext || usesVulkan)
+    get() = isEnabled && isRendererAvailable
 }

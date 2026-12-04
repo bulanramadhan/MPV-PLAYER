@@ -134,7 +134,7 @@ internal fun applyAnime4KShaderChain(
   }
 
   withPreservedVideoGeometry {
-    val retainedShaders = currentShaderList().filterNot(::isBuiltInAnime4KShaderPath)
+    val retainedShaders = currentShaderList().filterNot(::isAnyAnime4KShaderPath)
     setShaderList(shaderPaths + retainedShaders)
   }
   return true
