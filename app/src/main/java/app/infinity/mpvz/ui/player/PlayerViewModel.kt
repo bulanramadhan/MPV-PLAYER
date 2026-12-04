@@ -1938,7 +1938,6 @@ class PlayerViewModel(
         reconcileHdrModeWithRenderer()
       }
     }
-    if (!hostedInBrowser) {
       viewModelScope.launch {
         advancedPreferences.mpvConfStorageUri.changes().drop(1).collect {
           val currentMode =
@@ -1950,7 +1949,6 @@ class PlayerViewModel(
           }
         }
       }
-    }
     }
     if (hostedInBrowser) {
       // The in-app music sheet only mirrors the live session. It must not steal
