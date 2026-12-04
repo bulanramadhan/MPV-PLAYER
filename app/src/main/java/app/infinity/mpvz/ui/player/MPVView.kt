@@ -1379,12 +1379,15 @@ class MPVView(
       forceForMpvFlow = flowRequiresVulkan,
     )
 
-    if (anime4kEnabled && gpuNextEnabled && !vulkanEnabled) {
+    // Diagnostic compatibility fallback: on devices/builds where Vulkan is unavailable,
+    // prefer the legacy gpu/OpenGL renderer. This isolates gpu-next/OpenGL presentation issues
+    // without changing the user's decoder, shader, or playback preferences.
+    if (gpuNextEnabled && !vulkanEnabled) {
       return RenderBackendSelection(
         vo = "gpu",
         gpuApi = "opengl",
         gpuContext = "android",
-        reason = "Anime4K with gpu-next but without Vulkan is unsupported: fallback to legacy gpu/opengl",
+        reason = "Vulkan unavailable: diagnostic fallback to legacy gpu/opengl",
       )
     }
 
