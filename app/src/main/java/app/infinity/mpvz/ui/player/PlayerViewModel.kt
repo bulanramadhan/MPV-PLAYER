@@ -1938,6 +1938,19 @@ class PlayerViewModel(
         reconcileHdrModeWithRenderer()
       }
     }
+    if (!hostedInBrowser) {
+      viewModelScope.launch {
+        advancedPreferences.mpvConfStorageUri.changes().drop(1).collect {
+          val currentMode =
+            runCatching { Anime4KManager.Mode.valueOf(decoderPreferences.anime4kMode.get()) }
+              .getOrDefault(Anime4KManager.Mode.OFF)
+          if (decoderPreferences.enableAnime4K.get() && currentMode != Anime4KManager.Mode.OFF) {
+            Log.i(TAG, "Custom Path changed; refreshing the active Anime4K shader source")
+            selectAnime4KMode(currentMode)
+          }
+        }
+      }
+    }
     }
     if (hostedInBrowser) {
       // The in-app music sheet only mirrors the live session. It must not steal
