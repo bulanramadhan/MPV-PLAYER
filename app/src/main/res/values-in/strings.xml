@@ -2427,4 +2427,7 @@
   <string name="anime4k_custom_quality_fast">Cepat</string>
   <string name="anime4k_custom_quality_balanced">Seimbang</string>
   <string name="anime4k_custom_quality_high">Tinggi</string>
+  <string name="anime4k_custom_quality_fast_description">Menggunakan model yang lebih ringan agar pemutaran lebih lancar dan beban GPU lebih rendah.</string>
+  <string name="anime4k_custom_quality_balanced_description">Menyeimbangkan kualitas gambar dan kinerja GPU untuk pemutaran sehari-hari.</string>
+  <string name="anime4k_custom_quality_high_description">Menggunakan model yang lebih besar untuk pemrosesan lebih kuat, dengan kebutuhan GPU dan memori lebih tinggi.</string>
 </resources>

@@ -2523,4 +2523,7 @@
   <string name="anime4k_custom_quality_fast">Fast</string>
   <string name="anime4k_custom_quality_balanced">Balanced</string>
   <string name="anime4k_custom_quality_high">High</string>
+  <string name="anime4k_custom_quality_fast_description">Uses lighter model variants for smoother playback and lower GPU load.</string>
+  <string name="anime4k_custom_quality_balanced_description">Balances image quality and GPU performance for everyday playback.</string>
+  <string name="anime4k_custom_quality_high_description">Uses larger model variants for stronger processing, with higher GPU and memory requirements.</string>
 </resources>

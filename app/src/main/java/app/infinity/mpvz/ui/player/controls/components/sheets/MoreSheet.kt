@@ -433,6 +433,11 @@ fun MoreSheet(
           }
         }
         Text(
+          text = stringResource(anime4KUiState.customQuality.descriptionRes),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.outline,
+        )
+        Text(
           text = stringResource(anime4KUiState.customPreset.descriptionRes),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.outline,

@@ -31,10 +31,10 @@ class Anime4KCustomManager(
     C_PLUS_A(app.infinity.mpvz.R.string.anime4k_custom_preset_clean_detail, app.infinity.mpvz.R.string.anime4k_custom_preset_clean_detail_description),
   }
 
-  enum class Quality(val titleRes: Int) {
-    FAST(app.infinity.mpvz.R.string.anime4k_custom_quality_fast),
-    BALANCED(app.infinity.mpvz.R.string.anime4k_custom_quality_balanced),
-    HIGH(app.infinity.mpvz.R.string.anime4k_custom_quality_high),
+  enum class Quality(val titleRes: Int, val descriptionRes: Int) {
+    FAST(app.infinity.mpvz.R.string.anime4k_custom_quality_fast, app.infinity.mpvz.R.string.anime4k_custom_quality_fast_description),
+    BALANCED(app.infinity.mpvz.R.string.anime4k_custom_quality_balanced, app.infinity.mpvz.R.string.anime4k_custom_quality_balanced_description),
+    HIGH(app.infinity.mpvz.R.string.anime4k_custom_quality_high, app.infinity.mpvz.R.string.anime4k_custom_quality_high_description),
   }
 
   fun effectivePreset(preset: Preset, sourceHeight: Int): Preset =
@@ -132,7 +132,7 @@ class Anime4KCustomManager(
       }
 
     if (!valid || chain.isEmpty()) return null
-    return chain.map(File::getAbsolutePath)
+    return chain.map { it.absolutePath }
   }
 
   private fun stageAssets(): Boolean {
