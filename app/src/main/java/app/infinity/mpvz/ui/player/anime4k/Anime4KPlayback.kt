@@ -113,12 +113,21 @@ internal fun applyAnime4KShaderChain(
   anime4kManager: Anime4KManager,
   mode: Anime4KManager.Mode,
   quality: Anime4KManager.Quality,
+  externalShaderDirectory: java.io.File? = null,
 ): Boolean {
   if (!anime4kManager.initialize()) {
     return false
   }
 
-  val shaderPaths = anime4kManager.getShaderPaths(mode, quality)
+  val externalPaths =
+    externalShaderDirectory?.let { directory ->
+      anime4kManager.getShaderPathsFromDirectory(mode, quality, directory)
+    }.orEmpty()
+  // External mode is all-or-nothing: if staging or validation is incomplete,
+  // retain the complete built-in chain instead of mixing individual files.
+  val shaderPaths =
+    externalPaths.takeIf { it.isNotEmpty() }
+      ?: anime4kManager.getShaderPaths(mode, quality)
   if (shaderPaths.isEmpty()) {
     return false
   }
