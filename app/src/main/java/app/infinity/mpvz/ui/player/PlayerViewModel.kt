@@ -7199,7 +7199,9 @@ class PlayerViewModel(
   fun selectAnime4KMode(mode: Anime4KManager.Mode) {
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) return
     decoderPreferences.anime4kMode.set(mode.name)
-    if (decoderPreferences.enableAnime4KCustom.get() && decoderPreferences.anime4kCustomPreset.get() != Anime4KCustomManager.Preset.OFF.name) return
+    val customPreset = runCatching { Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get()) }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
+    val sourceHeight = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+    if (decoderPreferences.enableAnime4KCustom.get() && Anime4KCustomManager(appContext).effectivePreset(customPreset, sourceHeight) != Anime4KCustomManager.Preset.OFF) return
     viewModelScope.launch(Dispatchers.Default) {
       runCatching {
         val shouldRefreshShaderStack =
@@ -7289,10 +7291,11 @@ class PlayerViewModel(
     viewModelScope.launch(Dispatchers.Default) {
       val customEnabled = decoderPreferences.enableAnime4KCustom.get()
       val preset = runCatching { Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get()) }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
-      if (customEnabled && preset != Anime4KCustomManager.Preset.OFF) {
+      val height = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+      val customManager = Anime4KCustomManager(appContext)
+      if (customEnabled && customManager.effectivePreset(preset, height) != Anime4KCustomManager.Preset.OFF) {
         val quality = runCatching { Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get()) }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
-        val height = PlaybackSession.getPropertyInt("video-params/h") ?: 0
-        val applied = applyAnime4KCustomShaderChain(Anime4KCustomManager(appContext), preset, quality, height)
+        val applied = applyAnime4KCustomShaderChain(customManager, preset, quality, height)
         if (!applied) {
           clearAnime4KShaders()
           Log.w(TAG, "Anime4K Custom chain unavailable for preset=$preset quality=$quality")

@@ -1284,14 +1284,14 @@ class MPVView(
       // Custom is a separate chain and takes precedence over Original while selected.
       if (decoderPreferences.enableAnime4KCustom.get()) {
         val customPreset = runCatching { Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get()) }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
-        if (customPreset != Anime4KCustomManager.Preset.OFF) {
+        val sourceHeight = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+        if (anime4kCustomManager.effectivePreset(customPreset, sourceHeight) != Anime4KCustomManager.Preset.OFF) {
           if (isGpuNext && !useVulkan) {
             clearAnime4KShaders()
             Log.w(TAG, "Skipping Anime4K Custom — gpu-next without Vulkan")
             return
           }
           val customQuality = runCatching { Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get()) }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
-          val sourceHeight = PlaybackSession.getPropertyInt("video-params/h") ?: 0
           val applied = applyAnime4KCustomShaderChain(anime4kCustomManager, customPreset, customQuality, sourceHeight)
           if (!applied) {
             clearAnime4KShaders()
