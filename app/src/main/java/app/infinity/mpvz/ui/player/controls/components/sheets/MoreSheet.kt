@@ -399,7 +399,7 @@ fun MoreSheet(
         }
       }
 
-      if (anime4KUiState.isRendererAvailable && anime4KUiState.customEnabled) {
+      if (anime4KUiState.isRendererAvailable && anime4KUiState.customEnabled && anime4KEnabled) {
         Text(
           text = stringResource(R.string.anime4k_custom_title),
           style = MaterialTheme.typography.titleMedium,
