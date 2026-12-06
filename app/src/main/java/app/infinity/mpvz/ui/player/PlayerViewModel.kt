@@ -7754,7 +7754,7 @@ class PlayerViewModel(
       var lastAppliedGeneration = Long.MIN_VALUE
       PlaybackSession.state.collect { playbackState ->
         if (
-          playbackState.phase == PlaybackPhase.READY &&
+          playbackState.phase in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND) &&
           playbackState.generation > 0L &&
           playbackState.generation != lastAppliedGeneration
         ) {
