@@ -4704,6 +4704,8 @@ class PlayerViewModel(
     includeWyzie: Boolean = true,
     includeSubtitleHub: Boolean = true,
   ) {
+    anime4kCustomApplyJob?.cancel()
+    anime4kCustomApplyJob = null
     subtitleSearchJob?.cancel()
     _onlineSubtitleSearchResults.value = emptyList()
     val effectiveQuery = query.ifBlank { subtitleSearchMediaTitle() }
@@ -7740,6 +7742,16 @@ class PlayerViewModel(
 
   fun showToast(message: String) {
     Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+  }
+
+  init {
+    viewModelScope.launch {
+      PlaybackSession.propInt["video-params/h"].collect { height ->
+        if (height != null && height > 0 && decoderPreferences.enableAnime4KCustom.get()) {
+          applySelectedAnime4KCustom()
+        }
+      }
+    }
   }
 
   override fun onCleared() {
