@@ -160,14 +160,19 @@ class Anime4KCustomManager(
       if (!outputDirectory.exists() && !outputDirectory.mkdirs()) return false
       val names = assetManager.list(ASSET_DIRECTORY)?.filter { it.endsWith(".glsl") }.orEmpty()
       if (names.isEmpty()) return false
+      val versionFile = File(outputDirectory, ASSET_VERSION_FILE)
+      // Refresh the private cache when the bundled shader set changes between app releases.
+      // Increment ASSET_BUNDLE_VERSION whenever any bundled Custom shader is replaced.
+      val refreshAll = !versionFile.isFile || versionFile.readText().trim() != ASSET_BUNDLE_VERSION
       names.forEach { name ->
         val destination = File(outputDirectory, name)
-        if (!destination.isFile || destination.length() == 0L) {
+        if (refreshAll || !destination.isFile || destination.length() == 0L) {
           assetManager.open("$ASSET_DIRECTORY/$name").use { input ->
             destination.outputStream().use { output -> input.copyTo(output) }
           }
         }
       }
+      if (refreshAll) versionFile.writeText(ASSET_BUNDLE_VERSION)
       REQUIRED_ASSETS.all { name ->
         val file = File(outputDirectory, name)
         file.isFile && file.length() > 0L
@@ -177,6 +182,8 @@ class Anime4KCustomManager(
 
   companion object {
     const val ASSET_DIRECTORY = "shaders/anime4k-custom"
+    private const val ASSET_BUNDLE_VERSION = "1"
+    private const val ASSET_VERSION_FILE = ".assets-version"
     private val REQUIRED_ASSETS =
       setOf(
         "Anime4K_Clamp_Highlights.glsl",
