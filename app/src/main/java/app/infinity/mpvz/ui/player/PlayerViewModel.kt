@@ -231,6 +231,7 @@ class PlayerViewModel(
   private val anime4kManager: Anime4KManager by inject()
   private var anime4kCustomApplyJob: Job? = null
   private val anime4kCustomApplyGeneration = AtomicLong(0L)
+  private val anime4kCustomApplyMutex = Mutex()
   private val hdrToysManager: HdrToysManager by inject()
   private val json: Json by inject()
   private val playbackStateDao: app.infinity.mpvz.database.dao.PlaybackStateDao by inject()
@@ -4704,8 +4705,6 @@ class PlayerViewModel(
     includeWyzie: Boolean = true,
     includeSubtitleHub: Boolean = true,
   ) {
-    anime4kCustomApplyJob?.cancel()
-    anime4kCustomApplyJob = null
     subtitleSearchJob?.cancel()
     _onlineSubtitleSearchResults.value = emptyList()
     val effectiveQuery = query.ifBlank { subtitleSearchMediaTitle() }
@@ -7265,37 +7264,41 @@ class PlayerViewModel(
     anime4kCustomApplyJob?.cancel()
     val generation = anime4kCustomApplyGeneration.incrementAndGet()
     anime4kCustomApplyJob = viewModelScope.launch(Dispatchers.Default) {
-      val enabled = decoderPreferences.enableAnime4KCustom.get()
-      val preset = runCatching {
-        Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get())
-      }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
-      val height = PlaybackSession.getPropertyInt("video-params/h") ?: 0
-      if (!enabled) {
-        clearAnime4KShaders()
+      anime4kCustomApplyMutex.withLock {
+        // Serialize MPV shader-list mutations. A superseded job may finish its current
+        // synchronous JNI write, but it cannot overwrite the newer selection afterward.
+        if (generation != anime4kCustomApplyGeneration.get()) return@withLock
+
+        val enabled = decoderPreferences.enableAnime4KCustom.get()
+        val preset = runCatching {
+          Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get())
+        }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
+        val height = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+        if (!enabled) {
+          clearAnime4KShaders()
+          restartHdrScreenOutputAndAmbientIfActive()
+          return@withLock
+        }
+        // Auto waits for real video metadata. The height-property collector retries this path.
+        if (height <= 0) return@withLock
+        if (preset == Anime4KCustomManager.Preset.OFF) {
+          clearAnime4KShaders()
+          restartHdrScreenOutputAndAmbientIfActive()
+          return@withLock
+        }
+        val quality = runCatching {
+          Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get())
+        }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
+        val manager = Anime4KCustomManager(appContext)
+        val applied = applyAnime4KCustomShaderChain(manager, preset, quality, height)
+        if (!applied) {
+          clearAnime4KShaders()
+          Log.w(TAG, "Anime4K Custom chain unavailable for preset=$preset quality=$quality")
+        }
         restartHdrScreenOutputAndAmbientIfActive()
-        return@launch
       }
-      // Auto waits for real video metadata. A later height-property update retries this path.
-      if (height <= 0) return@launch
-      if (preset == Anime4KCustomManager.Preset.OFF) {
-        clearAnime4KShaders()
-        restartHdrScreenOutputAndAmbientIfActive()
-        return@launch
-      }
-      val quality = runCatching {
-        Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get())
-      }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
-      val manager = Anime4KCustomManager(appContext)
-      val applied = applyAnime4KCustomShaderChain(manager, preset, quality, height)
-      if (generation != anime4kCustomApplyGeneration.get()) return@launch
-      if (!applied) {
-        clearAnime4KShaders()
-        Log.w(TAG, "Anime4K Custom chain unavailable for preset=$preset quality=$quality")
-      }
-      restartHdrScreenOutputAndAmbientIfActive()
     }
   }
-
   /**
    * Called after Anime4K or file changes so HDR remains layered with the rest of
    * the shader stack, then the ambient shader is moved back to the final pass.
@@ -7745,6 +7748,24 @@ class PlayerViewModel(
   }
 
   init {
+    // A new FILE_LOADED transition advances playback generation even when the next video
+    // has exactly the same resolution. Re-apply the selected chain at that boundary.
+    viewModelScope.launch {
+      var lastAppliedGeneration = Long.MIN_VALUE
+      PlaybackSession.state.collect { playbackState ->
+        if (
+          playbackState.phase == PlaybackPhase.READY &&
+          playbackState.generation > 0L &&
+          playbackState.generation != lastAppliedGeneration
+        ) {
+          lastAppliedGeneration = playbackState.generation
+          if (decoderPreferences.enableAnime4KCustom.get()) {
+            applySelectedAnime4KCustom()
+          }
+        }
+      }
+    }
+    // Keep this observer as a fallback when video metadata appears shortly after FILE_LOADED.
     viewModelScope.launch {
       PlaybackSession.propInt["video-params/h"].collect { height ->
         if (height != null && height > 0 && decoderPreferences.enableAnime4KCustom.get()) {
