@@ -425,6 +425,35 @@ class Anime4KManager(
       file.absolutePath
     }
 
+  /**
+   * Resolve the complete Anime4K chain from a user-selected external directory.
+   * Never mix external and bundled files: return an empty list if any member is missing.
+   * The caller can then fall back to the complete bundled chain.
+   */
+  fun getShaderPathsFromDirectory(
+    mode: Mode,
+    quality: Quality,
+    directory: File,
+  ): List<String> {
+    if (mode == Mode.OFF || !directory.isDirectory) {
+      return emptyList()
+    }
+
+    val requiredFiles = getShaderFiles(mode, quality)
+    if (requiredFiles.isEmpty()) {
+      return emptyList()
+    }
+
+    val externalFiles = requiredFiles.map { required ->
+      File(directory, required.name)
+    }
+    if (externalFiles.any { file -> !file.isFile || file.length() <= 0L }) {
+      return emptyList()
+    }
+
+    return externalFiles.map(File::getAbsolutePath)
+  }
+
   fun getShaderFiles(
     mode: Mode,
     quality: Quality,
