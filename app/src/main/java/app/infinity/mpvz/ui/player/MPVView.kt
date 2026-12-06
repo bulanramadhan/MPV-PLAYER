@@ -20,6 +20,7 @@ import android.view.KeyEvent
 import androidx.core.view.WindowInsetsCompat
 import app.infinity.mpvz.BuildConfig
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.Anime4KCustomManager
 import app.infinity.mpvz.domain.hdr.HdrToysManager
 import app.infinity.mpvz.network.AndroidCookieJar
 import app.infinity.mpvz.presentation.crash.DebugLogReader
@@ -93,6 +94,7 @@ class MPVView(
   private val subtitlesPreferences: SubtitlesPreferences by inject()
   private val ytdlPreferences: YtdlPreferences by inject()
   private val anime4kManager: Anime4KManager by inject()
+  private val anime4kCustomManager by lazy { Anime4KCustomManager(context) }
   private val hdrToysManager: HdrToysManager by inject()
 
   var isExiting = false
@@ -470,7 +472,7 @@ class MPVView(
     val mpvFlowComputeApi = decoderPreferences.mpvFlowComputeApi.get()
     val frameInterpolationConfigOwned =
       MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.FRAME_INTERPOLATION)
-    val anime4kActive = decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF"
+    val anime4kActive = (decoderPreferences.enableAnime4K.get() && decoderPreferences.anime4kMode.get() != "OFF") || (decoderPreferences.enableAnime4KCustom.get() && decoderPreferences.anime4kCustomPreset.get() != Anime4KCustomManager.Preset.OFF.name)
     val mpvFlowFrameInterpolationCandidate =
       mpvFlowFrameInterpolationPreference &&
         BuildConfig.MPV_HAS_PINNED_MEMC &&
@@ -1278,48 +1280,64 @@ class MPVView(
       val isGpuNext = activeVo == "gpu-next"
       val useVulkan = activeGpuApi == "vulkan"
 
-      // ── Standard Anime4K (requires master switch) ─────────────────────────
+      // Custom is isolated: when enabled, never fall through to built-in Anime4K.
+      if (decoderPreferences.enableAnime4KCustom.get()) {
+        val preset = runCatching {
+          Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get())
+        }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
+        val height = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+        if (preset == Anime4KCustomManager.Preset.OFF ||
+          anime4kCustomManager.effectivePreset(preset, height) == Anime4KCustomManager.Preset.OFF
+        ) {
+          clearAnime4KShaders()
+          return
+        }
+        if (isGpuNext && !useVulkan) {
+          clearAnime4KShaders()
+          Log.w(TAG, "Skipping Anime4K Custom — gpu-next without Vulkan")
+          return
+        }
+        val quality = runCatching {
+          Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get())
+        }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
+        val applied = applyAnime4KCustomShaderChain(anime4kCustomManager, preset, quality, height)
+        if (!applied) {
+          clearAnime4KShaders()
+          Log.w(TAG, "Anime4K Custom shader chain unavailable: preset=$preset quality=$quality")
+        } else {
+          applyAnime4KStabilityOptions(useVulkan = useVulkan)
+        }
+        return
+      }
+
+      // Legacy Anime4K remains independent when Custom is disabled.
       val enabled = decoderPreferences.enableAnime4K.get()
       if (!enabled) {
         clearAnime4KShaders()
         return
       }
-
-      // Standard mode needs legacy gpu OR gpu-next+Vulkan
       if (isGpuNext && !useVulkan) {
         Log.w(TAG, "Skipping standard Anime4K — gpu-next without Vulkan")
         return
       }
-
       val modeStr = decoderPreferences.anime4kMode.get()
       if (modeStr == "OFF") {
         clearAnime4KShaders()
         return
       }
-
-      // Parse user's selected mode
-      val mode =
-        try {
-          Anime4KManager.Mode.valueOf(modeStr)
-        } catch (e: IllegalArgumentException) {
-          Anime4KManager.Mode.OFF
-        }
-
-      val selection =
-        selectRuntimeStableAnime4K(
-          mode = mode,
-          quality = decoderPreferences.anime4kQuality.get(),
-          context = context,
-          enableIn4k = decoderPreferences.anime4kIn4k.get(),
-        )
-      selection.reason?.let { reason ->
-        Log.i(TAG, "Anime4K thermal guard: $reason")
-      }
+      val mode = runCatching { Anime4KManager.Mode.valueOf(modeStr) }
+        .getOrDefault(Anime4KManager.Mode.OFF)
+      val selection = selectRuntimeStableAnime4K(
+        mode = mode,
+        quality = decoderPreferences.anime4kQuality.get(),
+        context = context,
+        enableIn4k = decoderPreferences.anime4kIn4k.get(),
+      )
+      selection.reason?.let { Log.i(TAG, "Anime4K thermal guard: $it") }
       if (selection.mode == Anime4KManager.Mode.OFF) {
         clearAnime4KShaders()
         return
       }
-
       anime4kManager.setPostFilters(
         darken = decoderPreferences.anime4kDarken.get(),
         thin = decoderPreferences.anime4kThin.get(),
@@ -1328,10 +1346,7 @@ class MPVView(
       if (applyAnime4KShaderChain(anime4kManager, selection.mode, selection.quality)) {
         applyAnime4KStabilityOptions(useVulkan = useVulkan)
       } else {
-        Log.w(
-          TAG,
-          "Anime4K shader chain is empty for mode=${selection.mode} quality=${selection.quality}",
-        )
+        Log.w(TAG, "Anime4K shader chain is empty for mode=${selection.mode} quality=${selection.quality}")
       }
     }.onFailure {
       Log.w(TAG, "Failed to apply Anime4K shaders", it)
