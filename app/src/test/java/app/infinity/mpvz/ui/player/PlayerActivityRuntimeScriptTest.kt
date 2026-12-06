@@ -50,6 +50,25 @@ class PlayerActivityRuntimeScriptTest {
   }
 
   @Test
+  fun anime4kIsReappliedWhenAReusedMpvCoreReceivesANewSurface() {
+    val root = File("src/main/java").takeIf { it.exists() } ?: File("app/src/main/java")
+    val activity = File(root, "app/infinity/mpvz/ui/player/PlayerActivity.kt").readText()
+    val callback =
+      activity.substringAfter("private fun configureMpvSurfaceCallback()")
+        .substringBefore("private fun configureNativeVideoSurfaceCallback()")
+
+    assertTrue(callback.contains("player.onSurfaceReady ="))
+    assertTrue(callback.contains("val rendererRebuildPending = pendingRendererRebuildAfterBackground"))
+    assertTrue(callback.contains("if (!rendererRebuildPending)"))
+    assertTrue(callback.contains("withContext(playbackRenderDispatcher)"))
+    assertTrue(callback.contains("mpvInitialized"))
+    assertTrue(callback.contains("ownsPlaybackSession()"))
+    assertTrue(callback.contains("player.isSurfaceReady"))
+    assertTrue(callback.contains("PlaybackSession.isCurrentGeneration(surfaceGeneration)"))
+    assertTrue(callback.contains("player.applyAnime4KShaders()"))
+  }
+
+  @Test
   fun cachedAndSuccessfullyCopiedScriptsAreUsableButFailedCopiesWithoutCacheAreRejected() {
     assertTrue(RuntimeScriptStagePolicy.isUsable(targetIsFile = true, copiedFromProvider = false, cachedCopyAvailable = true))
     assertTrue(RuntimeScriptStagePolicy.isUsable(targetIsFile = true, copiedFromProvider = true, cachedCopyAvailable = false))
