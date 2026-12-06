@@ -344,7 +344,7 @@ fun MoreSheet(
       }
 
       // Standard Anime4K needs legacy gpu or gpu-next with Vulkan.
-      if (anime4KUiState.isAvailable) {
+      if (anime4KUiState.isAvailable && !anime4KUiState.customEnabled) {
         Text(
           text = stringResource(R.string.anime4k_mode_title),
           style = MaterialTheme.typography.titleMedium,
