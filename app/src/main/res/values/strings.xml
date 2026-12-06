@@ -2521,11 +2521,11 @@
   <string name="anime4k_custom_preset_clean_detail">Clean + Detail</string>
   <string name="anime4k_custom_preset_clean_detail_description">For low-resolution sources that need both cleanup and detail enhancement. Recommended source: 360p–720p. Combines denoising and detail recovery.</string>
   <string name="anime4k_custom_quality_super_fast">Super Fast</string>
-  <string name="anime4k_custom_quality_super_fast_description">Very light processing for maximum playback performance.</string>
+  <string name="anime4k_custom_quality_super_fast_description">GPU load: Very Light. Prioritizes playback performance.</string>
   <string name="anime4k_custom_quality_fast">Fast</string>
   <string name="anime4k_custom_quality_balanced">Balanced</string>
   <string name="anime4k_custom_quality_high">High</string>
-  <string name="anime4k_custom_quality_fast_description">Uses lighter model variants for smoother playback and lower GPU load.</string>
-  <string name="anime4k_custom_quality_balanced_description">Balances image quality and GPU performance for everyday playback.</string>
-  <string name="anime4k_custom_quality_high_description">Uses larger model variants for stronger processing, with higher GPU and memory requirements.</string>
+  <string name="anime4k_custom_quality_fast_description">GPU load: Light. Uses lighter models for smoother playback.</string>
+  <string name="anime4k_custom_quality_balanced_description">GPU load: Medium. Balances image quality and performance.</string>
+  <string name="anime4k_custom_quality_high_description">GPU load: Heavy. Uses larger models with higher GPU and memory requirements.</string>
 </resources>
