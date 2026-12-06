@@ -331,7 +331,7 @@ class MPVView(
     val thermalStatus =
       if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
         runCatching {
-          context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus
+          context.applicationContext.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus
         }.getOrNull()?.toString() ?: "unknown"
       } else {
         "unsupported"
