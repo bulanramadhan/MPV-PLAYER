@@ -10,7 +10,6 @@ copies it to Google Drive when the Colab Drive integration is available.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import os
 import shutil
@@ -159,15 +158,8 @@ def copy_to_drive(apk: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--no-drive", action="store_true",
-                        help="Do not mount Google Drive or copy the APK.")
-    # Colab CLI's persistent-kernel execution may expose the Jupyter
-    # kernel's own "-f <connection.json>" arguments in sys.argv.
-    # Ignore those transport arguments while still honoring --no-drive.
-    args, unknown_args = parser.parse_known_args()
-    if unknown_args:
-        print(f"Ignoring kernel/transport arguments: {unknown_args}", flush=True)
+    # This script is executed inside a persistent Jupyter kernel by colab exec.
+    # Do not parse sys.argv: it belongs to colab_kernel_launcher, not this script.
 
     log_path = Path("/content/mvp-anime4k-build.log")
     with log_path.open("w", encoding="utf-8") as log:
@@ -198,7 +190,7 @@ def main() -> int:
             install_android_sdk(env)
             prepare_repository()
             apk = build(env)
-            if not args.no_drive:
+            if os.environ.get("MVP_NO_DRIVE") != "1":
                 copy_to_drive(apk)
             print("\nBUILD PIPELINE COMPLETED", flush=True)
             return 0
