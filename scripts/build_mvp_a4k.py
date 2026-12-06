@@ -26,7 +26,7 @@ SDK_ROOT = Path("/content/android-sdk")
 APK_OUT = Path("/content/apk-out")
 DRIVE_DIR = Path("/content/drive/MyDrive/colab-projects/MVP-Infinity-Anime4K")
 APK_NAME = "MVP-Infinity-Anime4K-debug-arm64-v8a.apk"
-NDK_VERSION = "28.2.13676358"
+NDK_VERSION = "27.3.13750724"
 CMAKE_VERSION = "3.22.1"
 ANDROID_PLATFORM = "platforms;android-37.0"
 BUILD_TOOLS = "build-tools;37.0.0"
@@ -84,9 +84,7 @@ def install_android_sdk(env: dict[str, str]) -> None:
     ]
     # sdkmanager is a shell launcher; invoking it through bash avoids executable
     # permission issues on mounted or freshly unpacked Colab filesystems.
-    run(["bash", str(sdkmanager), "--sdk_root=" + str(SDK_ROOT), "--licenses"],
-        env=env)
-    # Explicitly accept any licenses still pending.
+    # Accept SDK licenses non-interactively before installing packages.
     subprocess.run(
         ["bash", str(sdkmanager), "--sdk_root=" + str(SDK_ROOT), "--licenses"],
         input=("y\n" * 100), text=True, env=env, check=True,
