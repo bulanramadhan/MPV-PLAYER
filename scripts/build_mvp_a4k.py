@@ -321,6 +321,8 @@ def main() -> int:
         log(f"Log file: {LOG_PATH}")
         total_start = time.monotonic()
         try:
+            if os.environ.get("MVP_NO_DRIVE") != "1":
+                drive_ready = mount_drive()
             install_system_packages()
             env = os.environ.copy()
             env.update({
