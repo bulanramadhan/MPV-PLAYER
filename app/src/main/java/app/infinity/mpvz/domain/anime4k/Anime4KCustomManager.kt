@@ -67,9 +67,7 @@ class Anime4KCustomManager(
     val effectiveQuality =
       if (preset == Preset.AUTO) {
         when {
-          sourceHeight <= 480 -> Quality.BALANCED
           sourceHeight <= 720 -> Quality.BALANCED
-          sourceHeight <= 1080 -> Quality.FAST
           else -> Quality.FAST
         }
       } else {
@@ -84,8 +82,9 @@ class Anime4KCustomManager(
         Quality.HIGH -> "VL" to "M"
       }
 
-    // Match the Lua sized() fallback exactly: search only from the requested
-    // size down through VL -> L -> M -> S. Never jump to a larger size.
+    // Resolve only toward smaller models when an optional large model is absent.
+    // This keeps the requested GPU budget as an upper bound instead of silently
+    // selecting a heavier shader.
     val sizeOrder = listOf("VL", "L", "M", "S")
     fun resolve(prefix: String, preferred: String): File? {
       val start = sizeOrder.indexOf(preferred).takeIf { it >= 0 } ?: return null
