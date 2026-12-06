@@ -421,6 +421,8 @@ fun PlayerSheets(
         anime4KUiState = anime4KUiState,
         onAnime4KModeSelected = viewModel::selectAnime4KMode,
         onAnime4KQualitySelected = viewModel::selectAnime4KQuality,
+        onAnime4KCustomPresetSelected = viewModel::selectAnime4KCustomPreset,
+        onAnime4KCustomQualitySelected = viewModel::selectAnime4KCustomQuality,
         filtersEnabled = MpvConfigOverride.VIDEO_FILTERS.optionNames.any { it !in configOwnedOptions },
         equalizerEnabled = "af" !in configOwnedOptions,
         anime4KEnabled = MpvConfigControlledFeatures.ANIME4K.none(configOwnedOptions::contains),
