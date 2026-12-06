@@ -269,42 +269,55 @@ def mount_drive() -> bool:
         return False
 
 
-def sync_artifacts_to_drive(apk: Path | None = None) -> None:
-    """Copy final log on both success and failure; APK/metadata only if built."""
+def sync_artifacts_to_drive(apk: Path | None = None, drive_ready: bool = False) -> None:
+    """Persist the complete final log on success and failure."""
     start = section("Sinkronisasi log dan artefak ke Google Drive")
     drive_log = DRIVE_DIR / "mvp-anime4k-build.log"
-    if not Path("/content/drive").is_mount():
-        log("[WARN] /content/drive bukan mount point; lewati penyalinan.")
+    # Do not use Path.is_mount(): Colab's Drive FUSE mount is not consistently
+    # reported as a conventional mount point. Verify the mounted MyDrive path.
+    my_drive = Path("/content/drive/MyDrive")
+    if not drive_ready or not my_drive.is_dir():
+        log("[WARN] Google Drive tidak terdeteksi siap; log tetap ada di runtime.")
         return
+
     try:
         DRIVE_DIR.mkdir(parents=True, exist_ok=True)
-        # Flush current log before copying it.
-        if CURRENT_LOG:
-            CURRENT_LOG.flush()
-        if LOG_PATH.exists():
-            shutil.copy2(LOG_PATH, drive_log)
-            log(f"[CHECK OK] Log tersimpan: {drive_log}")
-        if apk is not None and apk.exists():
+        if apk is not None and apk.is_file():
             target = DRIVE_DIR / APK_NAME
             shutil.copy2(apk, target)
+            if target.stat().st_size != apk.stat().st_size:
+                raise IOError("Ukuran APK hasil salin tidak sama dengan APK sumber.")
             metadata = DRIVE_DIR / "build-metadata.txt"
             metadata.write_text(
-                f"Repository: {REPO_URL}\\nBranch: {BRANCH}\\n"
-                f"APK: {target}\\nSize: {target.stat().st_size}\\n"
-                f"SHA256: {sha256(target)}\\nBuild time: {datetime.now().isoformat()}\\n",
+                f"Repository: {REPO_URL}\n"
+                f"Branch: {BRANCH}\n"
+                f"APK: {target}\n"
+                f"Size: {target.stat().st_size}\n"
+                f"SHA256: {sha256(target)}\n"
+                f"Build time: {datetime.now().isoformat()}\n",
                 encoding="utf-8",
             )
-            log(f"[CHECK OK] APK tersimpan: {target}")
-            # Re-copy log to include the artifact-copy confirmation above.
-            if LOG_PATH.exists():
-                CURRENT_LOG.flush() if CURRENT_LOG else None
-                shutil.copy2(LOG_PATH, drive_log)
+            log(f"[CHECK OK] APK tersimpan dan diverifikasi: {target}")
         else:
-            log("[INFO] Tidak ada APK untuk disalin; log diagnostik tetap disimpan.")
+            log("[INFO] Build gagal/belum menghasilkan APK; hanya log yang disimpan.")
+
+        # Copy last, after all sync messages have been written to the local log.
+        if CURRENT_LOG:
+            CURRENT_LOG.flush()
+        if not LOG_PATH.is_file():
+            raise FileNotFoundError(f"Log build tidak ditemukan: {LOG_PATH}")
+        shutil.copy2(LOG_PATH, drive_log)
+        if drive_log.stat().st_size != LOG_PATH.stat().st_size:
+            raise IOError("Ukuran log hasil salin tidak sama dengan log sumber.")
+        log(f"[CHECK OK] Log tersimpan dan diverifikasi: {drive_log}")
+        if CURRENT_LOG:
+            CURRENT_LOG.flush()
+        # Include the confirmation above in the Drive copy as well.
+        shutil.copy2(LOG_PATH, drive_log)
         done(start, "Sinkronisasi Drive selesai")
     except Exception as exc:
         log(f"[WARN] Sinkronisasi Drive gagal: {type(exc).__name__}: {exc}")
-        log(f"[WARN] Periksa izin/mount Drive. Log lokal: {LOG_PATH}")
+        log(f"[WARN] Log lokal masih tersedia: {LOG_PATH}")
 
 
 def main() -> int:
@@ -362,7 +375,7 @@ def main() -> int:
         finally:
             # Always sync final log after success or failure.
             if os.environ.get("MVP_NO_DRIVE") != "1" and drive_ready:
-                sync_artifacts_to_drive(apk)
+                sync_artifacts_to_drive(apk, drive_ready)
             elif os.environ.get("MVP_NO_DRIVE") != "1":
                 log("[WARN] Drive tidak berhasil di-mount; log hanya ada di runtime.")
             CURRENT_LOG = None
