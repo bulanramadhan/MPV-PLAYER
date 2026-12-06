@@ -162,7 +162,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-drive", action="store_true",
                         help="Do not mount Google Drive or copy the APK.")
-    args = parser.parse_args()
+    # Colab CLI's persistent-kernel execution may expose the Jupyter
+    # kernel's own "-f <connection.json>" arguments in sys.argv.
+    # Ignore those transport arguments while still honoring --no-drive.
+    args, unknown_args = parser.parse_known_args()
+    if unknown_args:
+        print(f"Ignoring kernel/transport arguments: {unknown_args}", flush=True)
 
     log_path = Path("/content/mvp-anime4k-build.log")
     with log_path.open("w", encoding="utf-8") as log:
