@@ -2505,10 +2505,10 @@
   <string name="anime4k_custom_summary">Use the bundled custom GLSL shader presets. When active, Custom takes priority over Anime4K Original.</string>
   <string name="anime4k_custom_quality_title">Custom quality</string>
   <string name="anime4k_custom_preset_off">Off</string>
-  <string name="anime4k_custom_preset_off_description">Disables Anime4K Custom. Anime4K Original can take over if it is enabled.</string>
+  <string name="anime4k_custom_preset_off_description">Disables Anime4K Custom processing.</string>
   <string name="anime4k_custom_preset_auto">Auto</string>
-  <string name="anime4k_custom_preset_auto_description">Automatically selects a preset from the source video height: Clean up to 480p, Smooth up to 720p, Balanced up to 1080p, and Off above 1080p.</string>
-  <string name="anime4k_custom_preset_enhance">Balanced</string>
+  <string name="anime4k_custom_preset_auto_description">Automatically selects a preset from the source video height: Clean up to 480p, Smooth up to 720p, Enhance up to 1080p, and Off above 1080p.</string>
+  <string name="anime4k_custom_preset_enhance">Enhance</string>
   <string name="anime4k_custom_preset_enhance_description">For clean anime with slightly soft lines or details. Recommended source: 720p–1080p. Enhances sharpness and detail.</string>
   <string name="anime4k_custom_preset_smooth">Smooth</string>
   <string name="anime4k_custom_preset_smooth_description">For mild noise, rough textures, or visible compression. Recommended source: 480p–1080p. Reduces roughness while enhancing details.</string>
@@ -2521,7 +2521,7 @@
   <string name="anime4k_custom_preset_clean_detail">Clean + Detail</string>
   <string name="anime4k_custom_preset_clean_detail_description">For low-resolution sources that need both cleanup and detail enhancement. Recommended source: 360p–720p. Combines denoising and detail recovery.</string>
   <string name="anime4k_custom_quality_super_fast">Super Fast</string>
-  <string name="anime4k_custom_quality_super_fast_description">Very light processing for maximum playback performance</string>
+  <string name="anime4k_custom_quality_super_fast_description">Very light processing for maximum playback performance.</string>
   <string name="anime4k_custom_quality_fast">Fast</string>
   <string name="anime4k_custom_quality_balanced">Balanced</string>
   <string name="anime4k_custom_quality_high">High</string>
