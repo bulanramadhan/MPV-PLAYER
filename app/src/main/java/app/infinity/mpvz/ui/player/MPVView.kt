@@ -43,6 +43,7 @@ import app.infinity.mpvz.preferences.SubtitlesPreferences
 import app.infinity.mpvz.preferences.YtdlPreferences
 import app.infinity.mpvz.ui.player.PlayerActivity.Companion.TAG
 import app.infinity.mpvz.ui.player.anime4k.applyAnime4KShaderChain
+import app.infinity.mpvz.ui.player.anime4k.applyAnime4KCustomShaderChain
 import app.infinity.mpvz.ui.player.anime4k.applyAnime4KStabilityOptions
 import app.infinity.mpvz.ui.player.anime4k.clearAnime4KShaders
 import app.infinity.mpvz.ui.player.anime4k.selectRuntimeStableAnime4K
