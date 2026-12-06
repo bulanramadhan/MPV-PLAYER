@@ -87,7 +87,11 @@ object DecoderPreferencesScreen : Screen {
     val useVulkan by preferences.useVulkan.collectAsState()
     val anime4kEnabledPreference by preferences.enableAnime4K.collectAsState()
     val anime4kMode by preferences.anime4kMode.collectAsState()
-    val anime4kActivePreference = anime4kEnabledPreference && anime4kMode != "OFF"
+    val anime4kCustomEnabledPreference by preferences.enableAnime4KCustom.collectAsState()
+    val anime4kCustomPresetPreference by preferences.anime4kCustomPreset.collectAsState()
+    val anime4kActivePreference =
+      (anime4kEnabledPreference && anime4kMode != "OFF") ||
+        (anime4kCustomEnabledPreference && anime4kCustomPresetPreference != "OFF")
     val mpvFlowFrameInterpolationEnabled by preferences.mpvFlowFrameInterpolation.collectAsState()
     val mpvFlowVisibilityResolverDebug by preferences.mpvFlowVisibilityResolverDebug.collectAsState()
     val mpvFlowSoftBlendDebug by preferences.mpvFlowSoftBlendDebug.collectAsState()
@@ -598,6 +602,27 @@ object DecoderPreferencesScreen : Screen {
                   }
                 }
               }
+
+              PreferenceDivider()
+              val enableAnime4KCustom by preferences.enableAnime4KCustom.collectAsState()
+              SwitchPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.anime4k_custom_title),
+                value = enableAnime4KCustom,
+                enabled = !shadersConfigOwned,
+                onValueChange = { enabled ->
+                  preferences.enableAnime4KCustom.set(enabled)
+                  if (enabled && gpuNext && !useVulkan) {
+                    preferences.gpuNext.set(false)
+                  }
+                },
+                title = { Text(stringResource(R.string.anime4k_custom_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.anime4k_custom_summary),
+                    color = MaterialTheme.colorScheme.outline,
+                  )
+                },
+              )
             }
           }
         }
