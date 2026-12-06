@@ -5913,7 +5913,7 @@ class PlayerActivity :
   }
 
   private fun isDeviceScreenOffOrLocked(): Boolean {
-    val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+    val powerManager = applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
     return keyguardManager.isDeviceLocked || !powerManager.isInteractive
   }
 
