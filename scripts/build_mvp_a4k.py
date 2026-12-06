@@ -253,42 +253,64 @@ def build(env: dict[str, str]) -> Path:
     return destination
 
 
-def copy_to_drive(apk: Path | None = None, *, final: bool = False) -> None:
-    """Persist the log on every outcome; copy APK/metadata only when available."""
-    start = section("Simpan artefak ke Google Drive" if final else "Salin APK ke Google Drive")
+def mount_drive() -> bool:
+    """Mount Drive before building so log persistence is ready even on failure."""
+    start = section("Hubungkan Google Drive sebelum build")
     try:
         from google.colab import drive  # type: ignore
-    except Exception as exc:
-        log(f"[WARN] Integrasi Google Drive tidak tersedia: {exc}")
-        return
-    try:
         drive.mount("/content/drive", force_remount=False)
         DRIVE_DIR.mkdir(parents=True, exist_ok=True)
-        log_target = DRIVE_DIR / "mvp-anime4k-build.log"
+        log(f"[CHECK OK] Folder artefak Drive: {DRIVE_DIR}")
+        done(start, "Google Drive siap")
+        return True
+    except Exception as exc:
+        log(f"[WARN] Google Drive belum tersedia: {type(exc).__name__}: {exc}")
+        log("[WARN] Build akan tetap berjalan; log lokal tetap disimpan.")
+        return False
+
+
+def sync_artifacts_to_drive(apk: Path | None = None) -> None:
+    """Copy final log on both success and failure; APK/metadata only if built."""
+    start = section("Sinkronisasi log dan artefak ke Google Drive")
+    drive_log = DRIVE_DIR / "mvp-anime4k-build.log"
+    if not Path("/content/drive").is_mount():
+        log("[WARN] /content/drive bukan mount point; lewati penyalinan.")
+        return
+    try:
+        DRIVE_DIR.mkdir(parents=True, exist_ok=True)
+        # Flush current log before copying it.
+        if CURRENT_LOG:
+            CURRENT_LOG.flush()
         if LOG_PATH.exists():
-            shutil.copy2(LOG_PATH, log_target)
-            log(f"[CHECK OK] Log Drive: {log_target}")
+            shutil.copy2(LOG_PATH, drive_log)
+            log(f"[CHECK OK] Log tersimpan: {drive_log}")
         if apk is not None and apk.exists():
             target = DRIVE_DIR / APK_NAME
             shutil.copy2(apk, target)
             metadata = DRIVE_DIR / "build-metadata.txt"
             metadata.write_text(
-                f"Repository: {REPO_URL}\nBranch: {BRANCH}\n"
-                f"APK: {target}\nSize: {target.stat().st_size}\n"
-                f"SHA256: {sha256(target)}\nBuild time: {datetime.now().isoformat()}\n",
+                f"Repository: {REPO_URL}\\nBranch: {BRANCH}\\n"
+                f"APK: {target}\\nSize: {target.stat().st_size}\\n"
+                f"SHA256: {sha256(target)}\\nBuild time: {datetime.now().isoformat()}\\n",
                 encoding="utf-8",
             )
-            log(f"[CHECK OK] APK Drive: {target}")
-        elif final:
-            log("[INFO] Build gagal atau APK belum tersedia; log tetap disimpan.")
-        done(start, "Artefak Drive selesai")
+            log(f"[CHECK OK] APK tersimpan: {target}")
+            # Re-copy log to include the artifact-copy confirmation above.
+            if LOG_PATH.exists():
+                CURRENT_LOG.flush() if CURRENT_LOG else None
+                shutil.copy2(LOG_PATH, drive_log)
+        else:
+            log("[INFO] Tidak ada APK untuk disalin; log diagnostik tetap disimpan.")
+        done(start, "Sinkronisasi Drive selesai")
     except Exception as exc:
-        log(f"[WARN] Gagal menyimpan ke Google Drive: {type(exc).__name__}: {exc}")
-        log("[WARN] Log lokal tetap tersedia di /content/mvp-anime4k-build.log")
+        log(f"[WARN] Sinkronisasi Drive gagal: {type(exc).__name__}: {exc}")
+        log(f"[WARN] Periksa izin/mount Drive. Log lokal: {LOG_PATH}")
 
 
 def main() -> int:
     global CURRENT_LOG
+    apk: Path | None = None
+    drive_ready = False
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with LOG_PATH.open("w", encoding="utf-8", buffering=1) as stream:
         CURRENT_LOG = stream
@@ -316,8 +338,6 @@ def main() -> int:
             install_android_sdk(env)
             prepare_repository()
             apk = build(env)
-            if os.environ.get("MVP_NO_DRIVE") != "1":
-                copy_to_drive(apk)
             log("")
             log("=" * 76)
             log(f"BUILD PIPELINE COMPLETED in {time.monotonic() - total_start:.1f} seconds")
@@ -338,13 +358,11 @@ def main() -> int:
             log(f"Log lengkap: {LOG_PATH}")
             raise
         finally:
-            # Always attempt to persist the diagnostic log, including failed builds.
-            # Keep this inside the log context so the final Drive-copy status is logged.
-            if os.environ.get("MVP_NO_DRIVE") != "1":
-                try:
-                    copy_to_drive(None, final=True)
-                except Exception as drive_exc:
-                    log(f"[WARN] Penyalinan log ke Drive gagal: {drive_exc}")
+            # Always sync final log after success or failure.
+            if os.environ.get("MVP_NO_DRIVE") != "1" and drive_ready:
+                sync_artifacts_to_drive(apk)
+            elif os.environ.get("MVP_NO_DRIVE") != "1":
+                log("[WARN] Drive tidak berhasil di-mount; log hanya ada di runtime.")
             CURRENT_LOG = None
 
 
