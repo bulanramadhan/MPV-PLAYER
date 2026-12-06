@@ -253,29 +253,38 @@ def build(env: dict[str, str]) -> Path:
     return destination
 
 
-def copy_to_drive(apk: Path) -> None:
-    start = section("Salin APK dan log ke Google Drive")
+def copy_to_drive(apk: Path | None = None, *, final: bool = False) -> None:
+    """Persist the log on every outcome; copy APK/metadata only when available."""
+    start = section("Simpan artefak ke Google Drive" if final else "Salin APK ke Google Drive")
     try:
         from google.colab import drive  # type: ignore
     except Exception as exc:
         log(f"[WARN] Integrasi Google Drive tidak tersedia: {exc}")
-        log(f"[INFO] APK lokal tetap tersedia: {apk}")
         return
-    drive.mount("/content/drive", force_remount=False)
-    DRIVE_DIR.mkdir(parents=True, exist_ok=True)
-    target = DRIVE_DIR / APK_NAME
-    shutil.copy2(apk, target)
-    shutil.copy2(LOG_PATH, DRIVE_DIR / "mvp-anime4k-build.log")
-    metadata = DRIVE_DIR / "build-metadata.txt"
-    metadata.write_text(
-        f"Repository: {REPO_URL}\nBranch: {BRANCH}\n"
-        f"APK: {target}\nSize: {target.stat().st_size}\n"
-        f"SHA256: {sha256(target)}\nBuild time: {datetime.now().isoformat()}\n",
-        encoding="utf-8",
-    )
-    log(f"[CHECK OK] APK Drive: {target}")
-    log(f"[CHECK OK] Log Drive: {DRIVE_DIR / 'mvp-anime4k-build.log'}")
-    done(start, "Salinan Drive selesai")
+    try:
+        drive.mount("/content/drive", force_remount=False)
+        DRIVE_DIR.mkdir(parents=True, exist_ok=True)
+        log_target = DRIVE_DIR / "mvp-anime4k-build.log"
+        if LOG_PATH.exists():
+            shutil.copy2(LOG_PATH, log_target)
+            log(f"[CHECK OK] Log Drive: {log_target}")
+        if apk is not None and apk.exists():
+            target = DRIVE_DIR / APK_NAME
+            shutil.copy2(apk, target)
+            metadata = DRIVE_DIR / "build-metadata.txt"
+            metadata.write_text(
+                f"Repository: {REPO_URL}\nBranch: {BRANCH}\n"
+                f"APK: {target}\nSize: {target.stat().st_size}\n"
+                f"SHA256: {sha256(target)}\nBuild time: {datetime.now().isoformat()}\n",
+                encoding="utf-8",
+            )
+            log(f"[CHECK OK] APK Drive: {target}")
+        elif final:
+            log("[INFO] Build gagal atau APK belum tersedia; log tetap disimpan.")
+        done(start, "Artefak Drive selesai")
+    except Exception as exc:
+        log(f"[WARN] Gagal menyimpan ke Google Drive: {type(exc).__name__}: {exc}")
+        log("[WARN] Log lokal tetap tersedia di /content/mvp-anime4k-build.log")
 
 
 def main() -> int:
@@ -329,6 +338,13 @@ def main() -> int:
             log(f"Log lengkap: {LOG_PATH}")
             raise
         finally:
+            # Always attempt to persist the diagnostic log, including failed builds.
+            # Keep this inside the log context so the final Drive-copy status is logged.
+            if os.environ.get("MVP_NO_DRIVE") != "1":
+                try:
+                    copy_to_drive(None, final=True)
+                except Exception as drive_exc:
+                    log(f"[WARN] Penyalinan log ke Drive gagal: {drive_exc}")
             CURRENT_LOG = None
 
 
