@@ -2425,11 +2425,11 @@
   <string name="anime4k_custom_preset_clean_detail">Bersih + Detail</string>
   <string name="anime4k_custom_preset_clean_detail_description">Untuk sumber resolusi rendah yang membutuhkan pembersihan sekaligus peningkatan detail. Sumber yang disarankan: 360p–720p. Menggabungkan pengurangan noise dan pemulihan detail.</string>
   <string name="anime4k_custom_quality_super_fast">Super Cepat</string>
-  <string name="anime4k_custom_quality_super_fast_description">Pemrosesan sangat ringan untuk mengutamakan kelancaran pemutaran</string>
+  <string name="anime4k_custom_quality_super_fast_description">Beban GPU: Sangat Ringan. Mengutamakan kelancaran pemutaran.</string>
   <string name="anime4k_custom_quality_fast">Cepat</string>
   <string name="anime4k_custom_quality_balanced">Seimbang</string>
   <string name="anime4k_custom_quality_high">Tinggi</string>
-  <string name="anime4k_custom_quality_fast_description">Menggunakan model yang lebih ringan agar pemutaran lebih lancar dan beban GPU lebih rendah.</string>
-  <string name="anime4k_custom_quality_balanced_description">Menyeimbangkan kualitas gambar dan kinerja GPU untuk pemutaran sehari-hari.</string>
-  <string name="anime4k_custom_quality_high_description">Menggunakan model yang lebih besar untuk pemrosesan lebih kuat, dengan kebutuhan GPU dan memori lebih tinggi.</string>
+  <string name="anime4k_custom_quality_fast_description">Beban GPU: Ringan. Menggunakan model ringan untuk pemutaran lebih lancar.</string>
+  <string name="anime4k_custom_quality_balanced_description">Beban GPU: Sedang. Menyeimbangkan kualitas gambar dan performa.</string>
+  <string name="anime4k_custom_quality_high_description">Beban GPU: Berat. Menggunakan model lebih besar dengan kebutuhan GPU dan memori lebih tinggi.</string>
 </resources>
