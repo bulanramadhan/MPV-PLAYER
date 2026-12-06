@@ -33,7 +33,19 @@ BUILD_TOOLS = "build-tools;37.0.0"
 
 def run(command: list[str], *, cwd: Path | None = None, env: dict | None = None) -> None:
     print("\n>>>", " ".join(command), flush=True)
-    subprocess.run(command, cwd=cwd, env=env, check=True)
+    # Capture child output explicitly: some persistent Colab kernels do not
+    # forward Gradle's inherited file descriptors into the notebook cell.
+    result = subprocess.run(
+        command, cwd=cwd, env=env, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    output = result.stdout or ""
+    if output:
+        print(output, end="" if output.endswith("\n") else "\n", flush=True)
+    if result.returncode:
+        raise subprocess.CalledProcessError(
+            result.returncode, command, output=output
+        )
 
 
 def sha256(path: Path) -> str:
