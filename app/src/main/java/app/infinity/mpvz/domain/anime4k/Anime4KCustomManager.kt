@@ -53,7 +53,8 @@ class Anime4KCustomManager(
 
   /**
    * Returns a complete shader chain or null. Never returns a partial chain.
-   * Quality maps to the two model stages used by the original working Lua presets.
+   * Quality controls CNN model size for each selected preset stage. Preset structure stays
+   * independent from quality so users can trade detail for GPU cost without changing the effect.
    */
   @Synchronized
   fun shaderPaths(preset: Preset, quality: Quality, sourceHeight: Int): List<String>? {
@@ -61,7 +62,7 @@ class Anime4KCustomManager(
     if (effective == Preset.OFF) return emptyList()
     if (!stageAssets()) return null
 
-    // Auto in the original Lua script overrides both preset and quality by source height.
+    // Auto chooses a conservative preset and model size from source resolution.
     // Manual presets continue using the user's saved quality selection.
     val effectiveQuality =
       if (preset == Preset.AUTO) {
@@ -185,7 +186,6 @@ class Anime4KCustomManager(
         "Anime4K_Restore_CNN_Soft_S.glsl",
         "Anime4K_Restore_CNN_Soft_M.glsl",
         "Anime4K_Restore_CNN_Soft_L.glsl",
-        "Anime4K_Denoise_Bilateral_Mode.glsl",
         "Anime4K_Upscale_CNN_x2_S.glsl",
         "Anime4K_Upscale_CNN_x2_M.glsl",
         "Anime4K_Upscale_CNN_x2_L.glsl",
