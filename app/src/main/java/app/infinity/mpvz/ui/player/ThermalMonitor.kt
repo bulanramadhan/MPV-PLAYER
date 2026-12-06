@@ -45,7 +45,7 @@ object ThermalMonitor {
   fun getHeadroom(context: Context): Float {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 1.0f
     return try {
-      val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+      val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
       pm.getThermalHeadroom(FORECAST_SECONDS).coerceIn(0f, 1f)
     } catch (e: Exception) {
       Log.w(TAG, "Thermal headroom unavailable: ${e.message}")
