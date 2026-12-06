@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.infinity.mpvz.R
 import app.infinity.mpvz.domain.anime4k.Anime4KManager
+import app.infinity.mpvz.domain.anime4k.Anime4KCustomManager
 import app.infinity.mpvz.domain.autocrop.AutoCropAnalyzer
 import app.infinity.mpvz.domain.autocrop.AutoCropEdges
 import app.infinity.mpvz.domain.hdr.HdrToysManager
@@ -69,6 +70,7 @@ import app.infinity.mpvz.repository.wyzie.WyzieSearchRepository
 import app.infinity.mpvz.ui.player.ScriptCurlBridge
 import app.infinity.mpvz.ui.player.anime4k.Anime4KUiState
 import app.infinity.mpvz.ui.player.anime4k.applyAnime4KShaderChain
+import app.infinity.mpvz.ui.player.anime4k.applyAnime4KCustomShaderChain
 import app.infinity.mpvz.ui.player.anime4k.applyAnime4KStabilityOptions
 import app.infinity.mpvz.ui.player.anime4k.clearAnime4KShaders
 import app.infinity.mpvz.ui.player.anime4k.selectRuntimeStableAnime4K
@@ -227,6 +229,8 @@ class PlayerViewModel(
   private val advancedPreferences: AdvancedPreferences by inject()
   private val decoderPreferences: DecoderPreferences by inject()
   private val anime4kManager: Anime4KManager by inject()
+  private var anime4kCustomApplyJob: Job? = null
+  private val anime4kCustomApplyGeneration = AtomicLong(0L)
   private val hdrToysManager: HdrToysManager by inject()
   private val json: Json by inject()
   private val playbackStateDao: app.infinity.mpvz.database.dao.PlaybackStateDao by inject()
@@ -254,6 +258,9 @@ class PlayerViewModel(
         usesGpuNext = decoderPreferences.gpuNext.get(),
         usesVulkan = decoderPreferences.useVulkan.get(),
         enableIn4k = decoderPreferences.anime4kIn4k.get(),
+        customEnabled = decoderPreferences.enableAnime4KCustom.get(),
+        customPreset = runCatching { Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get()) }.getOrDefault(Anime4KCustomManager.Preset.AUTO),
+        customQuality = runCatching { Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get()) }.getOrDefault(Anime4KCustomManager.Quality.BALANCED),
       )
 
   private val anime4KPreferenceState =
@@ -273,6 +280,12 @@ class PlayerViewModel(
       )
     }.combine(decoderPreferences.anime4kQuality.changes()) { state, quality ->
       state.copy(selectedQuality = quality)
+    }.combine(decoderPreferences.enableAnime4KCustom.changes()) { state, enabled ->
+      state.copy(customEnabled = enabled)
+    }.combine(decoderPreferences.anime4kCustomPreset.changes()) { state, preset ->
+      state.copy(customPreset = runCatching { Anime4KCustomManager.Preset.valueOf(preset) }.getOrDefault(Anime4KCustomManager.Preset.AUTO))
+    }.combine(decoderPreferences.anime4kCustomQuality.changes()) { state, quality ->
+      state.copy(customQuality = runCatching { Anime4KCustomManager.Quality.valueOf(quality) }.getOrDefault(Anime4KCustomManager.Quality.BALANCED))
     }
 
   val anime4KUiState =
@@ -7175,6 +7188,7 @@ class PlayerViewModel(
 
   fun selectAnime4KMode(mode: Anime4KManager.Mode) {
     if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) return
+    if (decoderPreferences.enableAnime4KCustom.get()) return
     decoderPreferences.anime4kMode.set(mode.name)
     viewModelScope.launch(Dispatchers.Default) {
       runCatching {
@@ -7225,6 +7239,59 @@ class PlayerViewModel(
       runCatching { Anime4KManager.Mode.valueOf(decoderPreferences.anime4kMode.get()) }
         .getOrDefault(Anime4KManager.Mode.OFF)
     selectAnime4KMode(currentMode)
+  }
+
+  fun setAnime4KCustomEnabled(enabled: Boolean) {
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) return
+    decoderPreferences.enableAnime4KCustom.set(enabled)
+    applySelectedAnime4KCustom()
+  }
+
+  fun selectAnime4KCustomPreset(preset: Anime4KCustomManager.Preset) {
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) return
+    decoderPreferences.anime4kCustomPreset.set(preset.name)
+    applySelectedAnime4KCustom()
+  }
+
+  fun selectAnime4KCustomQuality(quality: Anime4KCustomManager.Quality) {
+    if (MpvConfigOverridePolicy.ownsAny(MpvConfigControlledFeatures.ANIME4K)) return
+    decoderPreferences.anime4kCustomQuality.set(quality.name)
+    applySelectedAnime4KCustom()
+  }
+
+  private fun applySelectedAnime4KCustom() {
+    anime4kCustomApplyJob?.cancel()
+    val generation = anime4kCustomApplyGeneration.incrementAndGet()
+    anime4kCustomApplyJob = viewModelScope.launch(Dispatchers.Default) {
+      val enabled = decoderPreferences.enableAnime4KCustom.get()
+      val preset = runCatching {
+        Anime4KCustomManager.Preset.valueOf(decoderPreferences.anime4kCustomPreset.get())
+      }.getOrDefault(Anime4KCustomManager.Preset.AUTO)
+      val height = PlaybackSession.getPropertyInt("video-params/h") ?: 0
+      if (!enabled) {
+        clearAnime4KShaders()
+        restartHdrScreenOutputAndAmbientIfActive()
+        return@launch
+      }
+      // Auto waits for real video metadata. A later height-property update retries this path.
+      if (height <= 0) return@launch
+      if (preset == Anime4KCustomManager.Preset.OFF) {
+        clearAnime4KShaders()
+        restartHdrScreenOutputAndAmbientIfActive()
+        return@launch
+      }
+      val quality = runCatching {
+        Anime4KCustomManager.Quality.valueOf(decoderPreferences.anime4kCustomQuality.get())
+      }.getOrDefault(Anime4KCustomManager.Quality.BALANCED)
+      val manager = Anime4KCustomManager(appContext)
+      val applied = applyAnime4KCustomShaderChain(manager, preset, quality, height)
+      if (generation != anime4kCustomApplyGeneration.get()) return@launch
+      if (!applied) {
+        clearAnime4KShaders()
+        Log.w(TAG, "Anime4K Custom chain unavailable for preset=$preset quality=$quality")
+      }
+      restartHdrScreenOutputAndAmbientIfActive()
+    }
   }
 
   /**
