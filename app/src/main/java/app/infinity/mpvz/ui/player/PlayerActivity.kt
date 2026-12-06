@@ -4676,7 +4676,8 @@ class PlayerActivity :
 
   private fun configureMpvSurfaceCallback() {
     player.onSurfaceReady = {
-      if (pendingRendererRebuildAfterBackground) {
+      val rendererRebuildPending = pendingRendererRebuildAfterBackground
+      if (rendererRebuildPending) {
         pendingRendererRebuildAfterBackground = false
         rebuildRendererAfterLongBackground()
       } else if (!isDeviceScreenOffOrLocked() && (isInBackgroundPlayback || lastVid > 0)) {
@@ -4685,6 +4686,29 @@ class PlayerActivity :
       restoreForegroundResumePositionIfNeeded()
       viewModel.restartAmbientIfActive()
       binding.root.post(::updateVideoAmbientPlayerBounds)
+
+      // MPV's native core is process-wide and can survive PlayerActivity recreation.
+      // initOptions() therefore does not necessarily run when the player is reopened.
+      // Re-apply the saved Anime4K selection after this Activity's surface is bound.
+      // A pending renderer rebuild owns its own fresh initOptions() pass.
+      if (!rendererRebuildPending) {
+        val surfaceGeneration = PlaybackSession.state.value.generation
+        lifecycleScope.launch {
+          withContext(playbackRenderDispatcher) {
+            if (
+              !isDestroyed &&
+              !isFinishing &&
+              mpvInitialized &&
+              ownsPlaybackSession() &&
+              player.isSurfaceReady &&
+              PlaybackSession.isCurrentGeneration(surfaceGeneration)
+            ) {
+              player.applyAnime4KShaders()
+              Log.d(TAG, "Anime4K re-applied after MPV surface attachment; generation=$surfaceGeneration")
+            }
+          }
+        }
+      }
     }
   }
 
