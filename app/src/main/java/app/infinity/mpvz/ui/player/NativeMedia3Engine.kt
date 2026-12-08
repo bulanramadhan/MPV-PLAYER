@@ -279,12 +279,14 @@ class NativeMedia3Engine internal constructor(
     } else {
       media3FlowComputeApi
     }
-  // PlayerActivity keeps one engine across queue items. Do not make sink
-  // construction depend on the preference: an ON shortcut otherwise cannot
-  // enable the next item until the Activity is recreated.
-  private val flowDeviceSupported =
+  // OFF is a strict isolation boundary: do not probe/create the Flow sink,
+  // EGL/Vulkan contexts, or its worker threads. Renderer selection is fixed when
+  // ExoPlayer is built, so enabling Flow after construction requires rebuilding
+  // the Native player through the guarded restart path; it must never install a
+  // dormant Flow renderer while the user has selected OFF.
+  private val flowDeviceSupported = enableMedia3Flow &&
     Media3FlowVideoSink.deviceSupportsVulkanFlow(appContext)
-  private val media3FlowSink = if (flowDeviceSupported) {
+  private val media3FlowSink = if (enableMedia3Flow && flowDeviceSupported) {
     Media3FlowVideoSink(
       appContext,
       media3FlowTargetFps,
